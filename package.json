@@ -50,8 +50,8 @@
     "eslint": "^9.23.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
-    "typescript-eslint": "^8.28.0",
-    "zotero-plugin-scaffold": "^0.4.1",
+    "typescript-eslint": "^8.76.0",
+    "zotero-plugin-scaffold": "^1.0.0-beta.1",
     "zotero-types": "^4.1.0-beta.1"
   },
   "prettier": {
