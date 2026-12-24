@@ -1,4 +1,5 @@
 import { getString } from "../utils/locale";
+import { getSelectedItemIds } from "../utils/window";
 
 const ITEM_MENU_ID = "zotero-itemmenu-pdf2zh-translate";
 const VIEW_MENU_SEPARATOR_ID = "zotero-menuview-pdf2zh-translate-separator";
@@ -32,7 +33,9 @@ export function registerMenu(win?: Window) {
   menuitem.setAttribute("label", getString("menuitem-translate"));
   menuitem.setAttribute("class", "menuitem-iconic");
   menuitem.setAttribute("image", getMenuIcon());
-  menuitem.addEventListener("command", () => addon.hooks.onTranslate());
+  menuitem.addEventListener("command", () =>
+    addon.hooks.onTranslate(getSelectedItemIds(win)),
+  );
   popup.appendChild(menuitem);
   ztoolkit.log("registerMenu: item menu registered", popup.id || popup.tagName);
 }
@@ -66,7 +69,7 @@ export function registerWindowMenu(win?: Window) {
   menuitem.setAttribute("class", "menuitem-iconic");
   menuitem.setAttribute("image", getMenuIcon());
   menuitem.addEventListener("command", () =>
-    addon.hooks.onViewTranslationTasks(),
+    addon.hooks.onViewTranslationTasks(win),
   );
   popup.appendChild(menuitem);
   ztoolkit.log(
@@ -107,4 +110,60 @@ function findFirstElement(doc: Document, ids: string[]) {
     }
   }
   return null;
+}
+
+// Modern Zotero populates the correct context menu for every library view.
+const nativeMenuIDs: string[] = [];
+
+export function registerNativeMenus() {
+  if (!Zotero.MenuManager?.registerMenu || nativeMenuIDs.length) return;
+  const pluginID = addon.data.config.addonID;
+  const itemMenu = Zotero.MenuManager.registerMenu({
+    menuID: ITEM_MENU_ID,
+    pluginID,
+    target: "main/library/item",
+    menus: [
+      {
+        menuType: "menuitem",
+        icon: getMenuIcon(),
+        onShowing: (_event, context) => {
+          context.menuElem.setAttribute(
+            "label",
+            getString("menuitem-translate"),
+          );
+          context.setEnabled(!!context.items?.length);
+        },
+        onCommand: (_event, context) => {
+          addon.hooks.onTranslate((context.items || []).map((item) => item.id));
+        },
+      },
+    ],
+  });
+  if (itemMenu) nativeMenuIDs.push(itemMenu);
+  const viewMenu = Zotero.MenuManager.registerMenu({
+    menuID: VIEW_MENU_ID,
+    pluginID,
+    target: "main/menubar/view",
+    menus: [
+      {
+        menuType: "menuitem",
+        icon: getMenuIcon(),
+        onShowing: (_event, context) => {
+          context.menuElem.setAttribute("label", getString("menuView-tasks"));
+        },
+        onCommand: (_event, context) => {
+          addon.hooks.onViewTranslationTasks(
+            context.menuElem.ownerDocument?.defaultView || undefined,
+          );
+        },
+      },
+    ],
+  });
+  if (viewMenu) nativeMenuIDs.push(viewMenu);
+}
+
+export function unregisterNativeMenus() {
+  for (const id of nativeMenuIDs.splice(0)) {
+    Zotero.MenuManager?.unregisterMenu(id);
+  }
 }

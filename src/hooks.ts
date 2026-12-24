@@ -4,14 +4,24 @@ import {
   registerPrefsScripts,
 } from "./modules/preference-window";
 import { registerShortcuts } from "./modules/shortcuts";
-import { createZToolkit } from "./utils/ztoolkit";
 import {
   registerMenu,
+  registerNativeMenus,
+  unregisterNativeMenus,
   registerWindowMenu,
   unregisterMenu,
   unregisterWindowMenu,
 } from "./modules/menu";
-import { registerToolbar } from "./modules/toolbar";
+import {
+  registerToolbar,
+  unregisterToolbar,
+  unregisterToolbarStyle,
+} from "./modules/toolbar";
+import {
+  getLibraryViews,
+  getSelectedItemIds,
+  type LibraryView,
+} from "./utils/window";
 import { registerNotifier } from "./modules/notify";
 import {
   addTasksToQueue,
@@ -26,6 +36,9 @@ import {
 import { showTaskManager } from "./modules/translate/task-manager";
 import { initTasks } from "./modules/translate/store";
 import { getPref } from "./utils/prefs";
+
+let started = false;
+const registeredWindows = new Set<Window>();
 
 async function onStartup() {
   await Promise.all([
@@ -43,6 +56,8 @@ async function onStartup() {
   registerShortcuts();
 
   initTasks();
+  registerNativeMenus();
+  started = true;
 
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
@@ -62,31 +77,53 @@ async function onStartup() {
 }
 
 async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
-  // Create ztoolkit for every window
-  addon.data.ztoolkit = createZToolkit();
-  ztoolkit.basicOptions.log.disableConsole = false;
+  if (!started || registeredWindows.has(win)) return;
+  registeredWindows.add(win);
 
-  registerMenu(win);
+  // Zotero 8+ manages the menus globally. Zotero 7 still needs DOM menus.
+  if (!Zotero.MenuManager?.registerMenu) {
+    registerMenu(win);
+    registerWindowMenu(win);
+  }
 
-  registerWindowMenu(win);
-
-  registerToolbar();
-}
-
-async function onMainWindowUnload(win: Window): Promise<void> {
-  unregisterMenu(win.document);
-  unregisterWindowMenu(win.document);
-  ztoolkit.unregisterAll();
-  if (ztoolkit.Menu) {
-    ztoolkit.Menu.unregisterAll();
+  const views = getLibraryViews(win);
+  if (views) {
+    // On startup some views already exist; on new windows they arrive later.
+    for (const view of views) {
+      if (view.loaded) onLibraryViewLoad(win, view);
+    }
+  } else {
+    registerToolbar(win);
   }
 }
 
+function onLibraryViewLoad(win: Window, view: LibraryView): void {
+  if (!started || !view.loaded) return;
+  registerToolbar(win, view);
+}
+
+function onLibraryViewUnload(win: Window, view: LibraryView): void {
+  unregisterToolbar(win, view);
+}
+
+async function onMainWindowUnload(win: Window): Promise<void> {
+  registeredWindows.delete(win);
+  unregisterMenu(win.document);
+  unregisterWindowMenu(win.document);
+  unregisterToolbar(win);
+  unregisterToolbarStyle(win);
+  // Do not unregister the shared toolkit when *one* window closes.
+}
+
 function onShutdown(): void {
-  // 关闭前保存翻译数据
+  started = false;
   saveTranslationData();
+  unregisterNativeMenus();
+  for (const win of registeredWindows) {
+    onMainWindowUnload(win);
+  }
+  registeredWindows.clear();
   ztoolkit.unregisterAll();
-  // Remove addon object
   addon.data.alive = false;
   // @ts-ignore - Plugin instance is not typed
   delete Zotero[addon.data.config.addonInstance];
@@ -161,28 +198,28 @@ async function onPrefsEvent(type: string, data: { [key: string]: any }) {
   }
 }
 
-function onShortcuts(type: string) {
+function onShortcuts(type: string, win?: Window) {
   if (!getPref("enableShortcuts")) {
     return;
   }
   switch (type) {
     case "translate":
-      addTasksToQueue();
+      addTasksToQueue(getSelectedItemIds(win));
       break;
     case "showTaskManager":
-      showTaskManager();
+      showTaskManager(win);
       break;
     default:
       break;
   }
 }
 
-function onTranslate() {
-  addTasksToQueue();
+function onTranslate(ids?: number[]) {
+  addTasksToQueue(ids);
 }
 
-function onViewTranslationTasks() {
-  showTaskManager();
+function onViewTranslationTasks(win?: Window) {
+  showTaskManager(win);
 }
 
 export default {
@@ -190,6 +227,8 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onNotify,
   onPrefsEvent,
   onShortcuts,

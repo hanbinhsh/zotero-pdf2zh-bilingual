@@ -8,6 +8,7 @@ import { resolveLocalPythonPath } from "./local";
 import { getString } from "../../utils/locale";
 import { showDialog } from "../../utils/dialog";
 import { Language } from "../language/types";
+import { getSelectedItemIds } from "../../utils/window";
 
 const ATTR_TAG = "PDF2ZH_translated";
 
@@ -24,6 +25,8 @@ export function isAttachmentInTaskList(attachmentId: number): boolean {
 }
 
 export async function addTasksToQueue(ids?: number[]) {
+  // Snapshot the initiating view before any async health checks or tab changes.
+  const selectedIds = [...(ids ?? getSelectedItemIds())];
   const pythonPath = resolveLocalPythonPath();
   const [pythonReady, localReady] = await Promise.all([
     pythonPath ? IOUtils.exists(pythonPath) : Promise.resolve(false),
@@ -45,10 +48,7 @@ export async function addTasksToQueue(ids?: number[]) {
     return;
   }
 
-  const tasksToQueue =
-    ids && ids.length > 0
-      ? await getTranslationTasksByIds(ids)
-      : await getTranslationTasks();
+  const tasksToQueue = await getTranslationTasksByIds(selectedIds);
 
   if (tasksToQueue.length === 0) {
     ztoolkit.log("No valid PDF attachments found to add to the queue.");
@@ -104,25 +104,6 @@ async function getTranslationTasksByIds(
   }
 
   ztoolkit.log("Found tasks by ids (after refined deduplication):", tasks);
-  return tasks;
-}
-
-// get translation tasks from selected items
-async function getTranslationTasks(): Promise<TranslationTaskData[]> {
-  const selectedItems = Zotero.getActiveZoteroPane().getSelectedItems();
-  const tasks: TranslationTaskData[] = [];
-
-  for (const item of selectedItems) {
-    try {
-      const itemTasks = await processItemForTranslation(item);
-      tasks.push(...itemTasks);
-    } catch (error) {
-      ztoolkit.log(`Error processing selected item ${item.id}:`, error);
-      continue;
-    }
-  }
-
-  ztoolkit.log("Found tasks (after refined deduplication):", tasks);
   return tasks;
 }
 

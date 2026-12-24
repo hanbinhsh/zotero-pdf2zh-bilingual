@@ -14,7 +14,19 @@ const PROJECT_REPO_URL = "https://github.com/hanbinhsh/zotero-pdf2zh-bilingual";
 /**
  * 显示翻译任务列表的弹窗
  */
-export async function showTaskManager() {
+let opening: Promise<void> | undefined;
+
+export async function showTaskManager(owner?: Window) {
+  if (opening) return opening;
+  opening = openTaskManager(owner);
+  try {
+    await opening;
+  } finally {
+    opening = undefined;
+  }
+}
+
+async function openTaskManager(owner?: Window) {
   if (isWindowAlive(addon.data.task.window)) {
     addon.data.task.window?.focus();
     refresh();
@@ -22,7 +34,11 @@ export async function showTaskManager() {
     const windowArgs = {
       _initPromise: Zotero.Promise.defer(),
     };
-    const win = Zotero.getMainWindow().openDialog(
+    const parent =
+      owner && "openDialog" in owner && !owner.closed
+        ? (owner as _ZoteroTypes.MainWindow)
+        : Zotero.getMainWindow();
+    const win = parent.openDialog(
       `chrome://${config.addonRef}/content/taskManager.xhtml`,
       `${config.addonRef}-taskManager`,
       `chrome,centerscreen,resizable,status,dialog=no`,

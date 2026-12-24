@@ -82,7 +82,10 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
     `${rootURI}/content/scripts/__addonRef__.js`,
     ctx,
   );
-  Zotero.__addonInstance__.hooks.onStartup();
+  // Do not block Zotero startup while waiting for its UI-ready promise.
+  Zotero.__addonInstance__.hooks
+    .onStartup()
+    .catch((error) => Zotero.logError(error));
 }
 
 async function onMainWindowLoad({ window }, reason) {
@@ -91,6 +94,14 @@ async function onMainWindowLoad({ window }, reason) {
 
 async function onMainWindowUnload({ window }, reason) {
   Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
+}
+
+async function onLibraryViewLoad({ window, libraryView }, reason) {
+  Zotero.__addonInstance__?.hooks.onLibraryViewLoad(window, libraryView);
+}
+
+async function onLibraryViewUnload({ window, libraryView }, reason) {
+  Zotero.__addonInstance__?.hooks.onLibraryViewUnload(window, libraryView);
 }
 
 function shutdown({ id, version, resourceURI, rootURI }, reason) {
