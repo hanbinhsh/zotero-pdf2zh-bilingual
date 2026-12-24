@@ -1,6 +1,6 @@
 # Zotero PDF2ZH Bilingual
 
-Zotero PDF2ZH Bilingual 是一个面向 Zotero 7 / 8 / 9 / 10 的本地 PDF 翻译插件，底层使用 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 完成高质量 PDF 文档翻译，并支持本地 Ollama 或其他 OpenAI 兼容大模型服务接口。
+Zotero PDF2ZH Bilingual 是一个面向 Zotero 7 / 8 / 9 / 10 / 11 的本地 PDF 翻译插件，底层使用 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) 完成高质量 PDF 文档翻译，并支持本地 Ollama 或其他 OpenAI 兼容大模型服务接口。
 
 它的目标是尽量保持本地工作流：在 Zotero 中直接发起翻译，调用本地 Python 环境中的 `PDFMathTranslate`，生成单语或双语 PDF，并将结果重新导入 Zotero。
 
@@ -25,7 +25,7 @@ Zotero PDF2ZH Bilingual 是一个面向 Zotero 7 / 8 / 9 / 10 的本地 PDF 翻�
 
 ## 运行要求
 
-- Zotero 9
+- Zotero 7–11（Zotero 11 适配版，正式发布前建议验证多窗口翻译流程）
 - 可用的 [PDFMathTranslate](https://github.com/PDFMathTranslate/PDFMathTranslate) Python 环境 (`pip install pdf2zh`)
 - 可用的本地模型服务，例如 Ollama
 

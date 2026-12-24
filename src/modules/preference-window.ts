@@ -217,7 +217,12 @@ async function pickPythonFile(win: Window): Promise<string | null> {
     );
     const dialogTitle =
       getString("pref-browse-python-title") || "Select Python Executable";
-    fp.init(win, dialogTitle, interfaces.nsIFilePicker.modeOpen);
+    // Firefox 128+ (Zotero 8+) expects a BrowsingContext.
+    fp.init(
+      (win as any).browsingContext || win,
+      dialogTitle,
+      interfaces.nsIFilePicker.modeOpen,
+    );
     try {
       fp.appendFilter(
         "Python Executable (*.exe;python*)",
@@ -312,9 +317,10 @@ function bindPrefEvents() {
   ) as HTMLInputElement | null;
   if (shortcutsCheckbox) {
     shortcutsCheckbox.checked = !!getPref("enableShortcuts");
-    shortcutsCheckbox.addEventListener("change", (e: Event) => {
-      setPref("enableShortcuts", (e.target as HTMLInputElement).checked);
-    });
+    const syncShortcuts = () =>
+      setPref("enableShortcuts", shortcutsCheckbox.checked);
+    shortcutsCheckbox.addEventListener("change", syncShortcuts);
+    shortcutsCheckbox.addEventListener("command", syncShortcuts);
   }
 
   // Prompt placeholder buttons
